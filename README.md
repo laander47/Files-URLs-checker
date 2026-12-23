@@ -2,6 +2,8 @@
 
 Aplicación web que busca señales de riesgo en archivos y enlaces **sin ejecutarlos ni abrirlos**. El análisis se hace en tu navegador.
 
+**[Probar la herramienta en línea](https://laander47.github.io/Password-checker/)**
+
 ## Funciones
 - **Archivos (hasta 50 MB):** tipo real según su contenido, extensiones engañosas, macros de Office, JavaScript en PDF, ejecutables dentro de ZIP, patrones sospechosos y huella SHA-256.
 - **URLs:** HTTPS, uso de `@`, direcciones IP, dominios que imitan marcas, acortadores, descargas de programas y dominio real de destino.
@@ -22,9 +24,3 @@ No es un antivirus. Usa reglas sencillas, por lo que puede haber falsos positivo
 | `https://www.wikipedia.org` | Sin señales |
 | `https://paypal.verificar-cuenta.example/login` | Sospechoso |
 | `http://paypal.com@192.0.2.10/verify/login.exe` | Peligroso |
-
-## Ideas futuras
-Backend con las API de VirusTotal o Google Safe Browsing y análisis con ClamAV.
-
-## Licencia
-MIT
