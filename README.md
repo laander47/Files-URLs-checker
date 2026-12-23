@@ -2,7 +2,7 @@
 
 Aplicación web que busca señales de riesgo en archivos y enlaces **sin ejecutarlos ni abrirlos**. El análisis se hace en tu navegador.
 
-**[Probar la herramienta en línea](https://laander47.github.io/Password-checker/)**
+**[Probar la herramienta en línea](https://laander47.github.io/Files-URLs-checker/)**
 
 ## Funciones
 - **Archivos (hasta 50 MB):** tipo real según su contenido, extensiones engañosas, macros de Office, JavaScript en PDF, ejecutables dentro de ZIP, patrones sospechosos y huella SHA-256.
