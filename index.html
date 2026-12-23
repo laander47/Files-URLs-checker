@@ -1,172 +1,633 @@
 <!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Analizador seguro de archivos y URLs</title>
-<meta name="claude:search" content="Analizador de archivos y enlaces que busca señales de riesgo sin ejecutarlos ni abrirlos. Se sueltan archivos o se pega una URL y muestra un veredicto con los motivos, la huella SHA-256 y un enlace a VirusTotal.">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light;--bg:#edf2f3;--card:#fff;--ink:#12303a;--mut:#506a73;--line:#b9cbd0;--ok:#17704a;--warn:#8a5a00;--bad:#b3261e;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0d2128;--card:#132d36;--ink:#e3eff1;--mut:#9bb6be;--line:#31525d;--ok:#62d3a0;--warn:#f0bd55;--bad:#ff8a80}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0d2128;--card:#132d36;--ink:#e3eff1;--mut:#9bb6be;--line:#31525d;--ok:#62d3a0;--warn:#f0bd55;--bad:#ff8a80}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
-main{max-width:64rem;margin:auto;padding:1.5rem 1rem}
-h1{margin:0;font-size:2rem;line-height:1.15}h2{font-size:1.2rem;margin:0 0 .6rem}
-.g{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));margin:1.5rem 0}
-.box,article{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1rem;min-width:0}
-#drop{display:block;border:2px dashed var(--line);padding:1.5rem;text-align:center;cursor:pointer}
-#drop.on,#drop:focus-within{border-color:var(--ink)}
-input[type=text]{width:100%;font:inherit;padding:.6rem;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px}
-button{font:inherit;margin-top:.6rem;padding:.5rem 1rem;background:var(--ink);color:var(--bg);border:0;border-radius:4px;cursor:pointer}
-article{border-left:8px solid var(--c);margin-bottom:1rem;overflow-wrap:anywhere}
-article strong{color:var(--c);font-size:1.25rem}
-.m,small{color:var(--mut)}a{color:inherit}
-mark{background:none;color:inherit;border-bottom:3px solid var(--c);font-weight:700}
-article{position:relative}article strong{display:block;padding-right:5.5rem}
-article .x,article .h{position:absolute;top:.5rem;right:.5rem;margin:0;width:2.25rem;height:2.25rem;padding:0;background:none;color:var(--ink);border:1px solid var(--line)}
-article .h{right:3.25rem;cursor:grab;touch-action:none}
-article.mov{outline:2px dashed var(--ink);user-select:none}
-:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
-</style>
-</head>
-<body>
-<main>
-<h1>Analizador seguro</h1>
-<p>Revisa archivos y enlaces sin ejecutarlos ni abrirlos. Todo se analiza en tu navegador y nada se sube a ningún servidor.</p>
-<div class="g">
-<section class="box"><h2>Archivos</h2>
-<label id="drop">Suelta aquí tus archivos o pulsa para elegirlos<br><small>Máximo 50 MB por archivo</small><input id="file" type="file" multiple style="position:absolute;opacity:0;width:1px"></label></section>
-<section class="box"><h2>Enlaces</h2>
-<input id="url" type="text" placeholder="https://ejemplo.com/pagina" aria-label="URL a analizar" autocomplete="off" spellcheck="false">
-<button id="go">Analizar enlace</button></section>
-</div>
-<p class="m">Esto detecta señales de riesgo, no sustituye a un antivirus. Un resultado sin señales no garantiza que sea seguro. Para una segunda opinión usa el enlace a VirusTotal (al abrirlo envías la huella o la URL a ese servicio).</p>
-<div id="out" aria-live="polite"></div>
-</main>
-<script>
-const $=i=>document.getElementById(i);
-function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
-const EXE=/\.(exe|scr|com|pif|bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|msi|jar|lnk|dll|apk|sh|reg|iso|img)$/i;
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Analizador seguro de archivos y URLs</title>
+    <meta
+      name="claude:search"
+      content="Analizador de archivos y enlaces que busca señales de riesgo sin ejecutarlos ni abrirlos. Se sueltan archivos o se pega una URL y muestra un veredicto con los motivos, la huella SHA-256 y un enlace a VirusTotal."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #edf2f3;
+        --card: #fff;
+        --ink: #12303a;
+        --mut: #506a73;
+        --line: #b9cbd0;
+        --ok: #17704a;
+        --warn: #8a5a00;
+        --bad: #b3261e;
+        box-sizing: border-box;
+        padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg: #0d2128;
+          --card: #132d36;
+          --ink: #e3eff1;
+          --mut: #9bb6be;
+          --line: #31525d;
+          --ok: #62d3a0;
+          --warn: #f0bd55;
+          --bad: #ff8a80;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #0d2128;
+        --card: #132d36;
+        --ink: #e3eff1;
+        --mut: #9bb6be;
+        --line: #31525d;
+        --ok: #62d3a0;
+        --warn: #f0bd55;
+        --bad: #ff8a80;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 "Atkinson Hyperlegible",
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 64rem;
+        margin: auto;
+        padding: 1.5rem 1rem;
+      }
+      h1 {
+        margin: 0;
+        font-size: 2rem;
+        line-height: 1.15;
+      }
+      h2 {
+        font-size: 1.2rem;
+        margin: 0 0 0.6rem;
+      }
+      .g {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+        margin: 1.5rem 0;
+      }
+      .box,
+      article {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 1rem;
+        min-width: 0;
+      }
+      #drop {
+        display: block;
+        border: 2px dashed var(--line);
+        padding: 1.5rem;
+        text-align: center;
+        cursor: pointer;
+      }
+      #drop.on,
+      #drop:focus-within {
+        border-color: var(--ink);
+      }
+      input[type="text"] {
+        width: 100%;
+        font: inherit;
+        padding: 0.6rem;
+        background: var(--bg);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+      }
+      button {
+        font: inherit;
+        margin-top: 0.6rem;
+        padding: 0.5rem 1rem;
+        background: var(--ink);
+        color: var(--bg);
+        border: 0;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      article {
+        border-left: 8px solid var(--c);
+        margin-bottom: 1rem;
+        overflow-wrap: anywhere;
+      }
+      article strong {
+        color: var(--c);
+        font-size: 1.25rem;
+      }
+      .m,
+      small {
+        color: var(--mut);
+      }
+      a {
+        color: inherit;
+      }
+      mark {
+        background: none;
+        color: inherit;
+        border-bottom: 3px solid var(--c);
+        font-weight: 700;
+      }
+      article {
+        position: relative;
+      }
+      article strong {
+        display: block;
+        padding-right: 5.5rem;
+      }
+      article .x,
+      article .h {
+        position: absolute;
+        top: 0.5rem;
+        right: 0.5rem;
+        margin: 0;
+        width: 2.25rem;
+        height: 2.25rem;
+        padding: 0;
+        background: none;
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+      article .h {
+        right: 3.25rem;
+        cursor: grab;
+        touch-action: none;
+      }
+      article.mov {
+        outline: 2px dashed var(--ink);
+        user-select: none;
+      }
+      :focus-visible {
+        outline: 3px solid var(--warn);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Analizador seguro</h1>
+      <p>
+        Revisa archivos y enlaces sin ejecutarlos ni abrirlos. Todo se analiza
+        en tu navegador y nada se sube a ningún servidor.
+      </p>
+      <div class="g">
+        <section class="box">
+          <h2>Archivos</h2>
+          <label id="drop"
+            >Suelta aquí tus archivos o pulsa para elegirlos<br /><small
+              >Máximo 50 MB por archivo</small
+            ><input
+              id="file"
+              type="file"
+              multiple
+              style="position: absolute; opacity: 0; width: 1px"
+          /></label>
+        </section>
+        <section class="box">
+          <h2>Enlaces</h2>
+          <input
+            id="url"
+            type="text"
+            placeholder="https://ejemplo.com/pagina"
+            aria-label="URL a analizar"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button id="go">Analizar enlace</button>
+        </section>
+      </div>
+      <p class="m">
+        Esto detecta señales de riesgo, no sustituye a un antivirus. Un
+        resultado sin señales no garantiza que sea seguro. Para una segunda
+        opinión usa el enlace a VirusTotal (al abrirlo envías la huella o la URL
+        a ese servicio).
+      </p>
+      <div id="out" aria-live="polite"></div>
+    </main>
+    <script>
+      const $ = (i) => document.getElementById(i);
+      function el(t, x, c) {
+        const e = document.createElement(t);
+        if (x != null) e.textContent = x;
+        if (c) e.className = c;
+        return e;
+      }
+      const EXE =
+        /\.(exe|scr|com|pif|bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|msi|jar|lnk|dll|apk|sh|reg|iso|img)$/i;
 
-function card(name,f,info,link,extra){
-  const s=f.reduce((a,x)=>a+x[0],0);
-  const [v,c]=s>=60?['Peligroso: no lo abras','--bad']:s>=20?['Sospechoso: verifica antes de abrir','--warn']:['Sin señales de riesgo detectadas','--ok'];
-  const a=el('article');a.style.setProperty('--c',`var(${c})`);
-  a.append(el('strong',v),el('div',name));
-  if(extra)a.append(extra);
-  a.append(el('p',`Puntuación de riesgo: ${Math.min(s,100)} de 100. ${info}`,'m'));
-  const ul=el('ul');(f.length?f:[[0,'No se encontró ningún indicio en las comprobaciones locales.']]).sort((p,q)=>q[0]-p[0]).forEach(x=>ul.append(el('li',x[1])));
-  a.append(ul);
-  if(link){
-    const l=el('a','Consultar en VirusTotal');l.href=link;l.target='_blank';l.rel='noopener noreferrer';a.append(l,el('br'));
-  }
-  const x=el('button','✕','x');x.setAttribute('aria-label','Eliminar resultado');x.onclick=()=>a.remove();
-  const m=el('button','⠿','h');m.setAttribute('aria-label','Mover resultado: arrastra o usa las flechas arriba y abajo');
-  m.onkeydown=e=>{
-    const o=e.key==='ArrowUp'?a.previousElementSibling:e.key==='ArrowDown'?a.nextElementSibling:null;
-    if(o){e.preventDefault();e.key==='ArrowUp'?o.before(a):o.after(a);m.focus()}
-  };
-  m.onpointerdown=e=>{
-    e.preventDefault();a.classList.add('mov');
-    const mover=ev=>{
-      const antes=[...$('out').children].find(o=>{const r=o.getBoundingClientRect();return o!==a&&ev.clientY<r.top+r.height/2});
-      antes?antes.before(a):$('out').append(a);
-      if(ev.clientY<60)scrollBy(0,-15);else if(ev.clientY>innerHeight-60)scrollBy(0,15);
-    };
-    const fin=()=>{a.classList.remove('mov');removeEventListener('pointermove',mover);removeEventListener('pointerup',fin);removeEventListener('pointercancel',fin)};
-    addEventListener('pointermove',mover);addEventListener('pointerup',fin);addEventListener('pointercancel',fin);
-  };
-  a.append(m,x);
-  const b=el('button','Copiar informe');
-  b.onclick=()=>navigator.clipboard.writeText([name,v,info,...f.map(x=>'- '+x[1])].join('\n')).then(()=>b.textContent='Informe copiado',()=>b.textContent='No se pudo copiar');
-  a.append(b);$('out').prepend(a);
-}
+      function card(name, f, info, link, extra) {
+        const s = f.reduce((a, x) => a + x[0], 0);
+        const [v, c] =
+          s >= 60
+            ? ["Peligroso: no lo abras", "--bad"]
+            : s >= 20
+              ? ["Sospechoso: verifica antes de abrir", "--warn"]
+              : ["Sin señales de riesgo detectadas", "--ok"];
+        const a = el("article");
+        a.style.setProperty("--c", `var(${c})`);
+        a.append(el("strong", v), el("div", name));
+        if (extra) a.append(extra);
+        a.append(
+          el(
+            "p",
+            `Puntuación de riesgo: ${Math.min(s, 100)} de 100. ${info}`,
+            "m",
+          ),
+        );
+        const ul = el("ul");
+        (f.length
+          ? f
+          : [
+              [
+                0,
+                "No se encontró ningún indicio en las comprobaciones locales.",
+              ],
+            ]
+        )
+          .sort((p, q) => q[0] - p[0])
+          .forEach((x) => ul.append(el("li", x[1])));
+        a.append(ul);
+        if (link) {
+          const l = el("a", "Consultar en VirusTotal");
+          l.href = link;
+          l.target = "_blank";
+          l.rel = "noopener noreferrer";
+          a.append(l, el("br"));
+        }
+        const x = el("button", "✕", "x");
+        x.setAttribute("aria-label", "Eliminar resultado");
+        x.onclick = () => a.remove();
+        const m = el("button", "⠿", "h");
+        m.setAttribute(
+          "aria-label",
+          "Mover resultado: arrastra o usa las flechas arriba y abajo",
+        );
+        m.onkeydown = (e) => {
+          const o =
+            e.key === "ArrowUp"
+              ? a.previousElementSibling
+              : e.key === "ArrowDown"
+                ? a.nextElementSibling
+                : null;
+          if (o) {
+            e.preventDefault();
+            e.key === "ArrowUp" ? o.before(a) : o.after(a);
+            m.focus();
+          }
+        };
+        m.onpointerdown = (e) => {
+          e.preventDefault();
+          a.classList.add("mov");
+          const mover = (ev) => {
+            const antes = [...$("out").children].find((o) => {
+              const r = o.getBoundingClientRect();
+              return o !== a && ev.clientY < r.top + r.height / 2;
+            });
+            antes ? antes.before(a) : $("out").append(a);
+            if (ev.clientY < 60) scrollBy(0, -15);
+            else if (ev.clientY > innerHeight - 60) scrollBy(0, 15);
+          };
+          const fin = () => {
+            a.classList.remove("mov");
+            removeEventListener("pointermove", mover);
+            removeEventListener("pointerup", fin);
+            removeEventListener("pointercancel", fin);
+          };
+          addEventListener("pointermove", mover);
+          addEventListener("pointerup", fin);
+          addEventListener("pointercancel", fin);
+        };
+        a.append(m, x);
+        const b = el("button", "Copiar informe");
+        b.onclick = () =>
+          navigator.clipboard
+            .writeText([name, v, info, ...f.map((x) => "- " + x[1])].join("\n"))
+            .then(
+              () => (b.textContent = "Informe copiado"),
+              () => (b.textContent = "No se pudo copiar"),
+            );
+        a.append(b);
+        $("out").prepend(a);
+      }
 
-function tipo(b){
-  const h=[...b.slice(0,8)].map(x=>x.toString(16).padStart(2,'0')).join('');
-  const t=[['4d5a','Ejecutable de Windows'],['7f454c46','Ejecutable de Linux'],['cffaedfe','Ejecutable de macOS'],['25504446','PDF'],['504b0304','ZIP u Office'],['d0cf11e0','Office antiguo o MSI'],['89504e47','PNG'],['ffd8ff','JPEG'],['47494638','GIF'],['52617221','RAR'],['377abcaf','7-Zip'],['4c000000','Acceso directo de Windows']].find(x=>h.startsWith(x[0]));
-  return t?t[1]:'Texto o formato no reconocido';
-}
+      function tipo(b) {
+        const h = [...b.slice(0, 8)]
+          .map((x) => x.toString(16).padStart(2, "0"))
+          .join("");
+        const t = [
+          ["4d5a", "Ejecutable de Windows"],
+          ["7f454c46", "Ejecutable de Linux"],
+          ["cffaedfe", "Ejecutable de macOS"],
+          ["25504446", "PDF"],
+          ["504b0304", "ZIP u Office"],
+          ["d0cf11e0", "Office antiguo o MSI"],
+          ["89504e47", "PNG"],
+          ["ffd8ff", "JPEG"],
+          ["47494638", "GIF"],
+          ["52617221", "RAR"],
+          ["377abcaf", "7-Zip"],
+          ["4c000000", "Acceso directo de Windows"],
+        ].find((x) => h.startsWith(x[0]));
+        return t ? t[1] : "Texto o formato no reconocido";
+      }
 
-async function archivo(file){
-  if(file.size>50*1048576)return card(file.name,[[20,'Supera los 50 MB y no se ha analizado.']],'',null);
-  const buf=await file.arrayBuffer(),b=new Uint8Array(buf),f=[],n=file.name,t=tipo(b);
-  const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(x=>x.toString(16).padStart(2,'0')).join('');
-  const txt=new TextDecoder('latin1').decode(b);
-  const ext=(n.split('.').pop()||'').toLowerCase();
-  if(txt.includes('EICAR-STANDARD-ANTIVIRUS-TEST-FILE'))f.push([100,'Contiene la firma de prueba EICAR (inofensiva, sirve para probar antivirus).']);
-  if(EXE.test(n))f.push([35,`La extensión .${ext} puede ejecutar código.`]);
-  if(/\.(pdf|docx?|xlsx?|jpe?g|png|txt|mp4|zip)\s*\.[a-z0-9]{2,4}$/i.test(n)&&EXE.test(n))f.push([40,'Doble extensión: intenta parecer un documento o una imagen.']);
-  if(/[\u202a-\u202e\u2066-\u2069]/.test(n))f.push([70,'El nombre usa caracteres invisibles que invierten el texto para ocultar la extensión.']);
-  if(t.startsWith('Ejecutable')){
-    f.push([30,'El contenido es un programa ejecutable.']);
-    if(!/^(exe|dll|scr|sys|com|so|bin|elf|)$/.test(ext)&&ext!==n.toLowerCase())f.push([50,`Se presenta como .${ext}, pero en realidad es un programa.`]);
-  }
-  const esperado={pdf:'PDF',png:'PNG',jpg:'JPEG',jpeg:'JPEG',gif:'GIF'}[ext];
-  if(esperado&&t!==esperado)f.push([30,`La extensión dice ${esperado}, pero el contenido no coincide.`]);
-  const busca=(re,p,m)=>{if(re.test(txt))f.push([p,m])};
-  if(t==='PDF'){
-    busca(/\/(JavaScript|JS)\b/,35,'El PDF contiene JavaScript.');
-    busca(/\/Launch\b/,45,'El PDF intenta lanzar programas.');
-    busca(/\/(OpenAction|AA)\b/,15,'El PDF tiene acciones automáticas al abrirse.');
-    busca(/\/EmbeddedFile\b/,20,'El PDF lleva archivos incrustados.');
-  }
-  if(t==='ZIP u Office'){
-    const d=new DataView(buf);let exe=0,enc=false,mac=false;
-    for(let i=0;i+46<b.length;i++){
-      if(d.getUint32(i,true)!==0x02014b50)continue;
-      const nom=txt.substr(i+46,d.getUint16(i+28,true));
-      if(EXE.test(nom))exe++;
-      if(/vbaProject\.bin$/i.test(nom))mac=true;
-      if(d.getUint16(i+8,true)&1)enc=true;
-    }
-    if(mac)f.push([50,'Documento de Office con macros, una vía habitual de malware.']);
-    if(exe)f.push([40,`El comprimido contiene ${exe} archivo(s) ejecutable(s) o script(s).`]);
-    if(enc)f.push([30,'Está protegido con contraseña: su contenido no se puede revisar.']);
-  }
-  if(t.startsWith('Office antiguo'))f.push([20,'Formato antiguo que puede llevar macros no revisables aquí.']);
-  if(['rar','7z','iso'].includes(ext))f.push([15,'No se puede inspeccionar el interior de este formato.']);
-  busca(/powershell(\.exe)?\s+[^\n]{0,80}-(enc|e |nop|w hidden)/i,45,'Incluye órdenes ocultas de PowerShell.');
-  busca(/VirtualAllocEx|WriteProcessMemory|CreateRemoteThread/,30,'Usa funciones para inyectar código en otros programas.');
-  busca(/GetAsyncKeyState|SetWindowsHookEx/,15,'Usa funciones que pueden registrar el teclado.');
-  busca(/(Invoke-Expression|DownloadString|WScript\.Shell|eval\(atob\()/i,30,'Incluye instrucciones típicas para descargar o ejecutar código.');
-  if(t.startsWith('Ejecutable')){
-    const c=new Array(256).fill(0);b.forEach(x=>c[x]++);
-    const e=c.reduce((s,k)=>k?s-k/b.length*Math.log2(k/b.length):s,0);
-    if(e>7.2)f.push([25,'El programa parece comprimido u ofuscado (entropía alta).']);
-  }
-  card(n,f,`Tipo real: ${t}. Tamaño: ${(file.size/1024).toFixed(1)} KB. SHA-256: ${hash}`,'https://www.virustotal.com/gui/file/'+hash);
-}
+      async function archivo(file) {
+        if (file.size > 50 * 1048576)
+          return card(
+            file.name,
+            [[20, "Supera los 50 MB y no se ha analizado."]],
+            "",
+            null,
+          );
+        const buf = await file.arrayBuffer(),
+          b = new Uint8Array(buf),
+          f = [],
+          n = file.name,
+          t = tipo(b);
+        const hash = [
+          ...new Uint8Array(await crypto.subtle.digest("SHA-256", buf)),
+        ]
+          .map((x) => x.toString(16).padStart(2, "0"))
+          .join("");
+        const txt = new TextDecoder("latin1").decode(b);
+        const ext = (n.split(".").pop() || "").toLowerCase();
+        if (txt.includes("EICAR-STANDARD-ANTIVIRUS-TEST-FILE"))
+          f.push([
+            100,
+            "Contiene la firma de prueba EICAR (inofensiva, sirve para probar antivirus).",
+          ]);
+        if (EXE.test(n))
+          f.push([35, `La extensión .${ext} puede ejecutar código.`]);
+        if (
+          /\.(pdf|docx?|xlsx?|jpe?g|png|txt|mp4|zip)\s*\.[a-z0-9]{2,4}$/i.test(
+            n,
+          ) &&
+          EXE.test(n)
+        )
+          f.push([
+            40,
+            "Doble extensión: intenta parecer un documento o una imagen.",
+          ]);
+        if (/[\u202a-\u202e\u2066-\u2069]/.test(n))
+          f.push([
+            70,
+            "El nombre usa caracteres invisibles que invierten el texto para ocultar la extensión.",
+          ]);
+        if (t.startsWith("Ejecutable")) {
+          f.push([30, "El contenido es un programa ejecutable."]);
+          if (
+            !/^(exe|dll|scr|sys|com|so|bin|elf|)$/.test(ext) &&
+            ext !== n.toLowerCase()
+          )
+            f.push([
+              50,
+              `Se presenta como .${ext}, pero en realidad es un programa.`,
+            ]);
+        }
+        const esperado = {
+          pdf: "PDF",
+          png: "PNG",
+          jpg: "JPEG",
+          jpeg: "JPEG",
+          gif: "GIF",
+        }[ext];
+        if (esperado && t !== esperado)
+          f.push([
+            30,
+            `La extensión dice ${esperado}, pero el contenido no coincide.`,
+          ]);
+        const busca = (re, p, m) => {
+          if (re.test(txt)) f.push([p, m]);
+        };
+        if (t === "PDF") {
+          busca(/\/(JavaScript|JS)\b/, 35, "El PDF contiene JavaScript.");
+          busca(/\/Launch\b/, 45, "El PDF intenta lanzar programas.");
+          busca(
+            /\/(OpenAction|AA)\b/,
+            15,
+            "El PDF tiene acciones automáticas al abrirse.",
+          );
+          busca(/\/EmbeddedFile\b/, 20, "El PDF lleva archivos incrustados.");
+        }
+        if (t === "ZIP u Office") {
+          const d = new DataView(buf);
+          let exe = 0,
+            enc = false,
+            mac = false;
+          for (let i = 0; i + 46 < b.length; i++) {
+            if (d.getUint32(i, true) !== 0x02014b50) continue;
+            const nom = txt.substr(i + 46, d.getUint16(i + 28, true));
+            if (EXE.test(nom)) exe++;
+            if (/vbaProject\.bin$/i.test(nom)) mac = true;
+            if (d.getUint16(i + 8, true) & 1) enc = true;
+          }
+          if (mac)
+            f.push([
+              50,
+              "Documento de Office con macros, una vía habitual de malware.",
+            ]);
+          if (exe)
+            f.push([
+              40,
+              `El comprimido contiene ${exe} archivo(s) ejecutable(s) o script(s).`,
+            ]);
+          if (enc)
+            f.push([
+              30,
+              "Está protegido con contraseña: su contenido no se puede revisar.",
+            ]);
+        }
+        if (t.startsWith("Office antiguo"))
+          f.push([
+            20,
+            "Formato antiguo que puede llevar macros no revisables aquí.",
+          ]);
+        if (["rar", "7z", "iso"].includes(ext))
+          f.push([15, "No se puede inspeccionar el interior de este formato."]);
+        busca(
+          /powershell(\.exe)?\s+[^\n]{0,80}-(enc|e |nop|w hidden)/i,
+          45,
+          "Incluye órdenes ocultas de PowerShell.",
+        );
+        busca(
+          /VirtualAllocEx|WriteProcessMemory|CreateRemoteThread/,
+          30,
+          "Usa funciones para inyectar código en otros programas.",
+        );
+        busca(
+          /GetAsyncKeyState|SetWindowsHookEx/,
+          15,
+          "Usa funciones que pueden registrar el teclado.",
+        );
+        busca(
+          /(Invoke-Expression|DownloadString|WScript\.Shell|eval\(atob\()/i,
+          30,
+          "Incluye instrucciones típicas para descargar o ejecutar código.",
+        );
+        if (t.startsWith("Ejecutable")) {
+          const c = new Array(256).fill(0);
+          b.forEach((x) => c[x]++);
+          const e = c.reduce(
+            (s, k) => (k ? s - (k / b.length) * Math.log2(k / b.length) : s),
+            0,
+          );
+          if (e > 7.2)
+            f.push([
+              25,
+              "El programa parece comprimido u ofuscado (entropía alta).",
+            ]);
+        }
+        card(
+          n,
+          f,
+          `Tipo real: ${t}. Tamaño: ${(file.size / 1024).toFixed(1)} KB. SHA-256: ${hash}`,
+          "https://www.virustotal.com/gui/file/" + hash,
+        );
+      }
 
-function enlace(){
-  let s=$('url').value.trim();if(!s)return;
-  if(/^(javascript|data|vbscript|file):/i.test(s))return card(s.slice(0,200),[[90,'Este tipo de enlace puede ejecutar código o acceder a archivos locales.']],'',null);
-  let u;try{u=new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s)?s:'https://'+s)}catch{return card(s,[[20,'No es una URL válida. Revisa que esté completa.']],'',null)}
-  const h=u.hostname,p=h.split('.'),f=[],ip=/^(\d+\.){3}\d+$/.test(h)||h.startsWith('[');
-  const base=ip?h:p.slice(p.length>2&&/^(com|co|org|net|gob|edu)$/.test(p.at(-2))?-3:-2).join('.');
-  if(u.protocol!=='https:')f.push([20,'No usa HTTPS: los datos viajan sin cifrar.']);
-  if(u.username||u.password)f.push([60,'Usa «@» para disfrazar el destino real.']);
-  if(ip)f.push([35,'Apunta a una dirección IP en lugar de un dominio.']);
-  if(p.some(x=>x.startsWith('xn--')))f.push([40,'El dominio usa caracteres internacionales que pueden imitar a otros.']);
-  if(/^(bit\.ly|tinyurl\.com|t\.co|goo\.gl|is\.gd|ow\.ly|cutt\.ly|rb\.gy)$/.test(base))f.push([25,'Es un acortador: oculta el destino final.']);
-  if(/\.(zip|mov|top|xyz|tk|ml|ga|cf|gq|click|country)$/.test(h))f.push([20,'Terminación de dominio que se ve a menudo en fraudes.']);
-  const marca=['paypal','google','microsoft','apple','amazon','netflix','facebook','instagram','whatsapp','santander','bbva','caixabank','kutxabank','correos'].find(m=>h.includes(m)&&base.split('.')[0]!==m);
-  if(marca)f.push([40,`Menciona «${marca}», pero el dominio real es ${base}.`]);
-  if(p.length>4&&!ip)f.push([20,'Tiene demasiados subdominios.']);
-  if(EXE.test(u.pathname))f.push([40,'Apunta a la descarga de un programa o script.']);
-  if(/(login|verify|verifica|secure|account|password|premio)/i.test(u.pathname+h))f.push([10,'Usa palabras frecuentes en el robo de credenciales.']);
-  if(u.port)f.push([15,`Usa un puerto poco habitual (${u.port}).`]);
-  if(s.length>150)f.push([10,'La dirección es inusualmente larga.']);
-  const d=el('p','Dominio que realmente visitarías: ');d.append(el('mark',base));
-  card(u.href,f,'No se ha visitado el enlace.','https://www.virustotal.com/gui/search/'+encodeURIComponent(encodeURIComponent(u.href)),d);
-}
+      function enlace() {
+        let s = $("url").value.trim();
+        if (!s) return;
+        if (/^(javascript|data|vbscript|file):/i.test(s))
+          return card(
+            s.slice(0, 200),
+            [
+              [
+                90,
+                "Este tipo de enlace puede ejecutar código o acceder a archivos locales.",
+              ],
+            ],
+            "",
+            null,
+          );
+        let u;
+        try {
+          u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : "https://" + s);
+        } catch {
+          return card(
+            s,
+            [[20, "No es una URL válida. Revisa que esté completa."]],
+            "",
+            null,
+          );
+        }
+        const h = u.hostname,
+          p = h.split("."),
+          f = [],
+          ip = /^(\d+\.){3}\d+$/.test(h) || h.startsWith("[");
+        const base = ip
+          ? h
+          : p
+              .slice(
+                p.length > 2 && /^(com|co|org|net|gob|edu)$/.test(p.at(-2))
+                  ? -3
+                  : -2,
+              )
+              .join(".");
+        if (u.protocol !== "https:")
+          f.push([20, "No usa HTTPS: los datos viajan sin cifrar."]);
+        if (u.username || u.password)
+          f.push([60, "Usa «@» para disfrazar el destino real."]);
+        if (ip)
+          f.push([35, "Apunta a una dirección IP en lugar de un dominio."]);
+        if (p.some((x) => x.startsWith("xn--")))
+          f.push([
+            40,
+            "El dominio usa caracteres internacionales que pueden imitar a otros.",
+          ]);
+        if (
+          /^(bit\.ly|tinyurl\.com|t\.co|goo\.gl|is\.gd|ow\.ly|cutt\.ly|rb\.gy)$/.test(
+            base,
+          )
+        )
+          f.push([25, "Es un acortador: oculta el destino final."]);
+        if (/\.(zip|mov|top|xyz|tk|ml|ga|cf|gq|click|country)$/.test(h))
+          f.push([20, "Terminación de dominio que se ve a menudo en fraudes."]);
+        const marca = [
+          "paypal",
+          "google",
+          "microsoft",
+          "apple",
+          "amazon",
+          "netflix",
+          "facebook",
+          "instagram",
+          "whatsapp",
+          "santander",
+          "bbva",
+          "caixabank",
+          "kutxabank",
+          "correos",
+        ].find((m) => h.includes(m) && base.split(".")[0] !== m);
+        if (marca)
+          f.push([40, `Menciona «${marca}», pero el dominio real es ${base}.`]);
+        if (p.length > 4 && !ip) f.push([20, "Tiene demasiados subdominios."]);
+        if (EXE.test(u.pathname))
+          f.push([40, "Apunta a la descarga de un programa o script."]);
+        if (
+          /(login|verify|verifica|secure|account|password|premio)/i.test(
+            u.pathname + h,
+          )
+        )
+          f.push([10, "Usa palabras frecuentes en el robo de credenciales."]);
+        if (u.port) f.push([15, `Usa un puerto poco habitual (${u.port}).`]);
+        if (s.length > 150) f.push([10, "La dirección es inusualmente larga."]);
+        const d = el("p", "Dominio que realmente visitarías: ");
+        d.append(el("mark", base));
+        card(
+          u.href,
+          f,
+          "No se ha visitado el enlace.",
+          "https://www.virustotal.com/gui/search/" +
+            encodeURIComponent(encodeURIComponent(u.href)),
+          d,
+        );
+      }
 
-async function varios(l){for(const x of [...l])try{await archivo(x)}catch{card(x.name,[[20,'No se pudo leer el archivo. Vuelve a intentarlo.']],'',null)}}
-$('file').onchange=e=>{varios(e.target.files).then(()=>e.target.value='')};
-['dragover','dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault();$('drop').classList.toggle('on',t==='dragover');if(t==='drop')varios(e.dataTransfer.files)}));
-$('go').onclick=enlace;$('url').onkeydown=e=>{if(e.key==='Enter')enlace()};
-</script>
-</body>
+      async function varios(l) {
+        for (const x of [...l])
+          try {
+            await archivo(x);
+          } catch {
+            card(
+              x.name,
+              [[20, "No se pudo leer el archivo. Vuelve a intentarlo."]],
+              "",
+              null,
+            );
+          }
+      }
+      $("file").onchange = (e) => {
+        varios(e.target.files).then(() => (e.target.value = ""));
+      };
+      ["dragover", "dragleave", "drop"].forEach((t) =>
+        addEventListener(t, (e) => {
+          e.preventDefault();
+          $("drop").classList.toggle("on", t === "dragover");
+          if (t === "drop") varios(e.dataTransfer.files);
+        }),
+      );
+      $("go").onclick = enlace;
+      $("url").onkeydown = (e) => {
+        if (e.key === "Enter") enlace();
+      };
+    </script>
+  </body>
 </html>
